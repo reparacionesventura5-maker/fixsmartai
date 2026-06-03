@@ -1,28 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { db } from "../../lib/firebase";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import {
+  collection,
+  getDocs,
+  query,
+  orderBy,
+} from "firebase/firestore";
 
-export default function Home() {
-  const [nombre, setNombre] = useState("");
-  const [marca, setMarca] = useState("");
-  const [modelo, setModelo] = useState("");
-  const [servicio, setServicio] = useState("");
+interface Order {
+  id: string;
+  cliente?: string;
+  marca?: string;
+  modelo?: string;
+  problema?: string;
+  servicio?: string;
+  precio?: number;
+  estado?: string;
+}
 
-  const [resultadosStock, setResultadosStock] = useState<any[]>([]);
-  const [loadingStock, setLoadingStock] = useState(false);
+export default function AdminPage() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // 🔍 Buscar stock en Firebase
-  const buscarStock = async () => {
-    if (!modelo) return;
-
-    setLoadingStock(true);
-
+  const cargarOrdenes = async () => {
     try {
       const q = query(
-        collection(db, "stock"),
-        where("modelo", "==", modelo)
+        collection(db, "orders"),
+        orderBy("fecha", "desc")
       );
 
       const snapshot = await getDocs(q);
@@ -30,147 +36,143 @@ export default function Home() {
       const data = snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
-      }));
+      })) as Order[];
 
-      setResultadosStock(data);
+      setOrders(data);
     } catch (error) {
-      console.error(error);
+      console.error("Error cargando órdenes:", error);
     } finally {
-      setLoadingStock(false);
+      setLoading(false);
     }
   };
 
-  const preciosBase: Record<string, number> = {
-    "Cambio de display": 0,
-    "Cambio de batería": 800,
-    "Centro de carga": 600,
-    Altavoz: 500,
-    Micrófono: 500,
-    "Cámara frontal": 700,
-    "Cámara trasera": 1200,
-    "Tapa trasera": 600,
-    "Cristal de cámara": 400,
-    Software: 350,
-    Diagnóstico: 150,
-    Microsoldadura: 1200,
-  };
+  useEffect(() => {
+    cargarOrdenes();
+  }, []);
 
-  const mensaje = encodeURIComponent(
-    `Hola, quiero cotizar:\n\n` +
-      `Nombre: ${nombre}\n` +
-      `Marca: ${marca}\n` +
-      `Modelo: ${modelo}\n` +
-      `Servicio: ${servicio}\n`
+  const totalVentas = orders.reduce(
+    (acc, order) => acc + (order.precio || 0),
+    0
   );
 
   return (
     <main className="min-h-screen bg-black text-white p-6">
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-7xl mx-auto">
 
-        {/* TITULO */}
-        <h1 className="text-4xl font-bold text-center text-blue-500">
-          FixSmart AI
-        </h1>
-
-        <p className="text-center text-gray-400 mt-2">
-          Diagnóstico y cotización inteligente para celulares
-        </p>
-
-        {/* FORM */}
-        <div className="mt-8 grid gap-4">
-
-          <input
-            type="text"
-            placeholder="Tu nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            className="bg-zinc-900 border border-zinc-700 p-3 rounded-lg"
-          />
-
-          <select
-            value={marca}
-            onChange={(e) => setMarca(e.target.value)}
-            className="bg-zinc-900 border border-zinc-700 p-3 rounded-lg"
-          >
-            <option value="">Selecciona marca</option>
-            <option>Samsung</option>
-            <option>Motorola</option>
-            <option>Xiaomi</option>
-            <option>Huawei</option>
-            <option>iPhone</option>
-          </select>
-
-          <input
-            type="text"
-            placeholder="Modelo (ej: Samsung A15)"
-            value={modelo}
-            onChange={(e) => setModelo(e.target.value)}
-            className="bg-zinc-900 border border-zinc-700 p-3 rounded-lg"
-          />
+        <div className="flex justify-between items-center mb-8">
+          <h1 className="text-4xl font-bold text-blue-500">
+            Panel Administrador
+          </h1>
 
           <button
-            onClick={buscarStock}
-            className="bg-blue-600 hover:bg-blue-700 p-3 rounded-lg font-bold"
+            onClick={cargarOrdenes}
+            className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
           >
-            Buscar disponibilidad
+            Actualizar
           </button>
-
-          <select
-            value={servicio}
-            onChange={(e) => setServicio(e.target.value)}
-            className="bg-zinc-900 border border-zinc-700 p-3 rounded-lg"
-          >
-            <option value="">Selecciona reparación</option>
-            <option>Cambio de display</option>
-            <option>Cambio de batería</option>
-            <option>Centro de carga</option>
-            <option>Microsoldadura</option>
-          </select>
         </div>
 
-        {/* RESULTADOS STOCK */}
-        <div className="mt-10">
-          <h2 className="text-xl font-bold text-green-400 mb-3">
-            Disponibilidad en stock
-          </h2>
+        <div className="grid md:grid-cols-4 gap-4 mb-8">
 
-          {loadingStock ? (
-            <p>Cargando...</p>
-          ) : resultadosStock.length === 0 ? (
-            <p className="text-gray-400">
-              No hay datos de stock aún
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {resultadosStock.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-zinc-900 p-4 rounded-lg border border-zinc-700"
-                >
-                  <p>
-                    <b>{item.modelo}</b>
-                  </p>
+          <div className="bg-zinc-900 p-5 rounded-xl border border-zinc-700">
+            <p className="text-gray-400">Órdenes</p>
+            <h2 className="text-3xl font-bold">
+              {orders.length}
+            </h2>
+          </div>
 
-                  <p>Calidad: {item.calidad}</p>
-                  <p>Stock: {item.stock}</p>
-                  <p>Estatus: {item.estatus}</p>
-                  <p className="text-green-400">
-                    Precio: ${item.precio}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="bg-zinc-900 p-5 rounded-xl border border-zinc-700">
+            <p className="text-gray-400">Pendientes</p>
+            <h2 className="text-3xl font-bold text-yellow-400">
+              {
+                orders.filter(
+                  (o) => o.estado === "Pendiente"
+                ).length
+              }
+            </h2>
+          </div>
+
+          <div className="bg-zinc-900 p-5 rounded-xl border border-zinc-700">
+            <p className="text-gray-400">Completadas</p>
+            <h2 className="text-3xl font-bold text-green-400">
+              {
+                orders.filter(
+                  (o) => o.estado === "Completado"
+                ).length
+              }
+            </h2>
+          </div>
+
+          <div className="bg-zinc-900 p-5 rounded-xl border border-zinc-700">
+            <p className="text-gray-400">Ventas</p>
+            <h2 className="text-3xl font-bold text-blue-400">
+              ${totalVentas}
+            </h2>
+          </div>
+
         </div>
 
-        {/* WHATSAPP */}
-        <a
-          href={`https://wa.me/523321611435?text=${mensaje}`}
-          target="_blank"
-          className="block mt-10 bg-green-600 hover:bg-green-700 p-4 rounded-lg text-center font-bold"
-        >
-          Cotizar por WhatsApp
-        </a>
+        {loading ? (
+          <div className="text-center">
+            Cargando órdenes...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border border-zinc-700">
+              <thead>
+                <tr className="bg-zinc-900">
+                  <th className="p-3 text-left">Cliente</th>
+                  <th className="p-3 text-left">Marca</th>
+                  <th className="p-3 text-left">Modelo</th>
+                  <th className="p-3 text-left">Problema</th>
+                  <th className="p-3 text-left">Servicio</th>
+                  <th className="p-3 text-left">Precio</th>
+                  <th className="p-3 text-left">Estado</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {orders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="border-t border-zinc-700"
+                  >
+                    <td className="p-3">
+                      {order.cliente}
+                    </td>
+
+                    <td className="p-3">
+                      {order.marca}
+                    </td>
+
+                    <td className="p-3">
+                      {order.modelo}
+                    </td>
+
+                    <td className="p-3">
+                      {order.problema}
+                    </td>
+
+                    <td className="p-3">
+                      {order.servicio}
+                    </td>
+
+                    <td className="p-3 text-green-400">
+                      ${order.precio}
+                    </td>
+
+                    <td className="p-3">
+                      <span className="bg-yellow-600 px-3 py-1 rounded-full text-sm">
+                        {order.estado || "Pendiente"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+          </div>
+        )}
       </div>
     </main>
   );
